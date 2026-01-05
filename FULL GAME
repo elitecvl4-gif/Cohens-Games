@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Cohen's Games</title>
+  <style>
+    body { margin: 0; background: #000; }
+  </style>
+</head>
+<body>
+
+<script>
+/* ============================
+   COHEN'S GAMES FULL SCRIPT
+   PART 1
+   ============================ */
+
+(function () {
+  // ========= CONFIG & CONSTANTS =========
+  const STORAGE_KEY = "COHENS_GAMES_PROFILE_V6";
+
+  const LEVEL_XP_BASE = 100;
+  const LEVEL_XP_MULTIPLIER = 1.4;
+
+  const REWARDS = {
+    clicker: {
+      xpPerClick: 1,
+      xpBonusThreshold: 50,
+      xpBonusAmount: 20,
+      coinPerChunk: 20,
+      coinChunkReward: 1
+    },
+    dodger: {
+      xpPerDodge: 1,
+      xpBonusThreshold: 30,
+      xpBonusAmount: 25,
+      coinPerChunk: 5,
+      coinChunkReward: 1
+    },
+    cohencraft: {
+      xpPerBlockBreak: 2,
+      xpPerBlockPlace: 1,
+      coinPerBreakChunk: 10,
+      coinChunkReward: 1
+    },
+    fortnight: {
+      xpPerKill: 10,
+      xpPerSecond: 1,
+      coinPerKill: 2,
+      coinPerWin: 20
+    }
+  };
+
+  const COSMETICS = {
+    avatars: [
+      {
+        id: "avatar-neo-green",
+        name: "Neo Green",
+        price: 0,
+        rarity: "common",
+        bg: "radial-gradient(circle at 30% 0%, #bbf7d0, #16a34a 45%, #052e16 100%)",
+        accent: "#22c55e",
+        bonus: { xpMultiplier: 1.0 }
+      },
+      {
+        id: "avatar-electric-blue",
+        name: "Electric Blue",
+        price: 40,
+        rarity: "rare",
+        bg: "radial-gradient(circle at 30% 0%, #e0f2fe, #2563eb 45%, #0b1120 100%)",
+        accent: "#60a5fa",
+        bonus: { xpMultiplier: 1.02 }
+      },
+      {
+        id: "avatar-plasma-purple",
+        name: "Plasma Purple",
+        price: 80,
+        rarity: "epic",
+        bg: "radial-gradient(circle at 30% 0%, #f5d0fe, #7e22ce 45%, #2e1065 100%)",
+        accent: "#e879f9",
+        bonus: { xpMultiplier: 1.05 }
+      },
+      {
+        id: "avatar-void-legend",
+        name: "Void Legend",
+        price: 200,
+        rarity: "legendary",
+        bg: "radial-gradient(circle at 50% 0%, #0f172a, #020617 50%, #000000 100%)",
+        accent: "#f97316",
+        bonus: { xpMultiplier: 1.08 }
+      }
+    ],
+      {
+        id: "avatar-void-legend",
+        name: "Void Legend",
+        price: 200,
+        rarity: "legendary",
+        bg: "radial-gradient(circle at 50% 0%, #0f172a, #020617 50%, #000000 100%)",
+        accent: "#f97316",
+        bonus: { xpMultiplier: 1.08 }
+      }
+    ],
+    themes: [
+      {
+        id: "theme-default",
+        name: "Default Neon",
+        price: 0,
+        rarity: "common",
+        palette: {
+          headerGradient: "linear-gradient(90deg,#5b7eff,#00ffd5)",
+          bgMain: "rgba(3, 6, 24, 0.96)",
+          bgSidebar: "#020617"
+        },
+        bonus: { coinMultiplier: 1.0 }
+      },
+      {
+        id: "theme-vaporwave",
+        name: "Vaporwave",
+        price: 100,
+        rarity: "rare",
+        palette: {
+          headerGradient: "linear-gradient(90deg,#ec4899,#8b5cf6)",
+          bgMain: "rgba(24, 10, 41, 0.96)",
+          bgSidebar: "#111827"
+        },
+        bonus: { coinMultiplier: 1.02 }
+      },
+      {
+        id: "theme-midnight",
+        name: "Midnight Purple",
+        price: 160,
+        rarity: "epic",
+        palette: {
+          headerGradient: "linear-gradient(90deg,#4c1d95,#0f172a)",
+          bgMain: "rgba(15, 23, 42, 0.96)",
+          bgSidebar: "#020617"
+        },
+        bonus: { coinMultiplier: 1.03 }
+      },
+      {
+        id: "theme-gold-royale",
+        name: "Gold Royale",
+        price: 260,
+        rarity: "legendary",
+        palette: {
+          headerGradient: "linear-gradient(90deg,#facc15,#f97316)",
+          bgMain: "rgba(23, 16, 0, 0.96)",
+          bgSidebar: "#111827"
+        },
+        bonus: { coinMultiplier: 1.05 }
+      }
+    ],
+    skins: [
+      {
+        id: "skin-default",
+        name: "Default Suit",
+        price: 0,
+        rarity: "common",
+        color: "#22c55e",
+        bonus: { speedMultiplier: 1.0 }
+      },
+      {
+        id: "skin-cyber-ninja",
+        name: "Cyber Ninja",
+        price: 120,
+        rarity: "rare",
+        color: "#60a5fa",
+        bonus: { speedMultiplier: 1.04 }
+      },
+      {
+        id: "skin-plasma-knight",
+        name: "Plasma Knight",
+        price: 200,
+        rarity: "epic",
+        color: "#e879f9",
+        bonus: { speedMultiplier: 1.06 }
+      },
+      {
+        id: "skin-gold-warrior",
+        name: "Gold Warrior",
+        price: 320,
+        rarity: "legendary",
+        color: "#facc15",
+        bonus: { speedMultiplier: 1.08 }
+      }
+    ]
+  };
+
+  const RARITY_COLORS = {
+    common: "#9ca3af",
+    rare: "#60a5fa",
+    epic: "#a855f7",
+    legendary: "#facc15"
+  };
+
+  // ========= REMOVE OLD INSTANCE =========
+  const oldRoot = document.getElementById("cohens-games-root");
+  if (oldRoot) oldRoot.remove();
+
+  // ========= PROFILE / STATE =========
+  function defaultProfile() {
+    return {
+      username: "Player",
+      level: 1,
+      xp: 0,
+      coins: 0,
+      bestScores: {
+        clicker: 0,
+        dodger: 0,
+        cohencraft: 0,
+        fortnight: 0
+      },
+      ownedCosmetics: {
+        avatars: ["avatar-neo-green"],
+        themes: ["theme-default"],
+        skins: ["skin-default"]
+      },
+      equipped: {
+        avatar: "avatar-neo-green",
+        theme: "theme-default",
+        skin: "skin-default"
+      }
+    };
+  }
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultProfile();
+      const data = JSON.parse(raw);
+      const base = defaultProfile();
+      Object.assign(base, data);
+      base.bestScores = Object.assign(base.bestScores, data.bestScores || {});
+      base.ownedCosmetics = Object.assign(
+        base.ownedCosmetics,
+        data.ownedCosmetics || {}
+      );
+      base.equipped = Object.assign(base.equipped, data.equipped || {});
+      return base;
+    } catch {
+      return defaultProfile();
+    }
+  }
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    } catch {}
+  }
+
+  let profile = loadProfile();
+
+  function xpNeededForLevel(level) {
+    return Math.floor(LEVEL_XP_BASE * Math.pow(LEVEL_XP_MULTIPLIER, level - 1));
+  }
+
+  function getEquippedAvatar() {
+    const id = profile.equipped.avatar;
+    return COSMETICS.avatars.find(a => a.id === id) || COSMETICS.avatars[0];
+  }
+
+  function getEquippedTheme() {
+    const id = profile.equipped.theme;
+    return COSMETICS.themes.find(t => t.id === id) || COSMETICS.themes[0];
+  }
+
+  function getEquippedSkin() {
+    const id = profile.equipped.skin;
+    return COSMETICS.skins.find(s => s.id === id) || COSMETICS.skins[0];
+  }
+
+  function getXpMultiplier() {
+    return getEquippedAvatar().bonus.xpMultiplier || 1;
+  }
+
+  function getCoinMultiplier() {
+    return getEquippedTheme().bonus.coinMultiplier || 1;
+  }
+
+  function getSpeedMultiplier() {
+    return getEquippedSkin().bonus.speedMultiplier || 1;
+  }
+  function addXP(baseAmount) {
+    const amount = Math.round(baseAmount * getXpMultiplier());
+    profile.xp += amount;
+    let leveledUp = false;
+    while (profile.xp >= xpNeededForLevel(profile.level)) {
+      profile.xp -= xpNeededForLevel(profile.level);
+      profile.level += 1;
+      leveledUp = true;
+    }
+    saveProfile();
+    updateHeaderStats();
+    if (currentScreen === "profile") loadProfileScreen();
+    return { amount, leveledUp };
+  }
+
+  function addCoins(baseAmount) {
+    const amount = Math.round(baseAmount * getCoinMultiplier());
+    profile.coins += amount;
+    saveProfile();
+    updateHeaderStats();
+    if (currentScreen === "shop") loadShopScreen();
+    return amount;
+  }
+
+  function spendCoins(cost) {
+    if (profile.coins < cost) return false;
+    profile.coins -= cost;
+    saveProfile();
+    updateHeaderStats();
+    return true;
+  }
+
+  function updateBestScore(gameId, score) {
+    if (score > (profile.bestScores[gameId] || 0)) {
+      profile.bestScores[gameId] = score;
+      saveProfile();
+      if (currentScreen === "profile") loadProfileScreen();
+    }
+  }
+
+  function ownCosmetic(type, id) {
+    if (!profile.ownedCosmetics[type]) profile.ownedCosmetics[type] = [];
+    if (!profile.ownedCosmetics[type].includes(id)) {
+      profile.ownedCosmetics[type].push(id);
+      saveProfile();
+    }
+  }
+
+  function isOwned(type, id) {
+    return (
+      profile.ownedCosmetics[type] &&
+      profile.ownedCosmetics[type].includes(id)
+    );
+  }
+
+  function equipCosmetic(type, id) {
+    profile.equipped[type] = id;
+    saveProfile();
+    updateHeaderStats();
+  }
+
+  // ========= ROOT & BACKGROUND =========
+  const root = document.createElement("div");
+  root.id = "cohens-games-root";
+  Object.assign(root.style, {
+    position: "fixed",
+    inset: "0",
+    background:
+      "radial-gradient(circle at top, #050816 0%, #02030a 45%, #000000 100%)",
+    zIndex: "999999",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    fontFamily:
+      "Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+    color: "#fff",
+    backdropFilter: "blur(6px)"
+  });
+
+  const particleCanvas = document.createElement("canvas");
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+  Object.assign(particleCanvas.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "-1",
+    opacity: "0.5"
+  });
+  root.appendChild(particleCanvas);
+  const pctx = particleCanvas.getContext("2d");
+  const particles = Array.from({ length: 40 }).map(() => ({
+    x: Math.random() * particleCanvas.width,
+    y: Math.random() * particleCanvas.height,
+    r: Math.random() * 2 + 0.5,
+    s: Math.random() * 0.6 + 0.2,
+    a: Math.random() * Math.PI * 2
+  }));
+  (function loopParticles() {
+    pctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+    pctx.fillStyle = "#37f4ff";
+    particles.forEach(p => {
+      p.x += Math.cos(p.a) * p.s * 0.7;
+      p.y += Math.sin(p.a) * p.s * 0.7;
+      if (p.x < 0) p.x = particleCanvas.width;
+      if (p.x > particleCanvas.width) p.x = 0;
+      if (p.y < 0) p.y = particleCanvas.height;
+      if (p.y > particleCanvas.height) p.y = 0;
+      pctx.globalAlpha = 0.25;
+      pctx.beginPath();
+      pctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      pctx.fill();
+    });
+    requestAnimationFrame(loopParticles);
+  })();
+
+  // ========= MAIN WINDOW =========
+  const win = document.createElement("div");
+  Object.assign(win.style, {
+    width: "980px",
+    height: "600px",
+    background: getEquippedTheme().palette.bgMain,
+    borderRadius: "18px",
+    boxShadow: "0 0 40px rgba(0,0,0,0.9)",
+    display: "grid",
+    gridTemplateColumns: "260px 1fr",
+    gridTemplateRows: "70px 1fr",
+    overflow: "hidden",
+    border: "1px solid rgba(91, 126, 255, 0.3)",
+    position: "relative"
+  });
+
+  // ========= HEADER =========
+  const header = document.createElement("div");
+  Object.assign(header.style, {
+    gridColumn: "1 / 3",
+    background: getEquippedTheme().palette.headerGradient,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: "0 18px",
+    fontSize: "18px",
+    fontWeight: "600",
+    letterSpacing: "0.06em"
+  });
+
+  const leftHead = document.createElement("div");
+  leftHead.style.display = "flex";
+  leftHead.style.alignItems = "center";
+  leftHead.style.gap = "10px";
+
+  const avatarHeader = document.createElement("div");
+  Object.assign(avatarHeader.style, {
+    width: "32px",
+    height: "32px",
+    borderRadius: "999px",
+    background: getEquippedAvatar().bg,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0 0 12px rgba(15,23,42,0.6)",
+    border: "1px solid rgba(15,23,42,0.4)",
+    position: "relative",
+    overflow: "hidden"
+  });
+
+  const avatarInner = document.createElement("div");
+  Object.assign(avatarInner.style, {
+    width: "70%",
+    height: "70%",
+    borderRadius: "999px",
+    border: "2px solid rgba(15,23,42,0.9)"
+  });
+  avatarHeader.appendChild(avatarInner);
+
+  const title = document.createElement("div");
+  title.textContent = "Cohen's Games";
+
+  leftHead.appendChild(avatarHeader);
+  leftHead.appendChild(title);
+
+  const rightHead = document.createElement("div");
+  rightHead.style.display = "flex";
+  rightHead.style.alignItems = "center";
+  rightHead.style.gap = "12px";
+  rightHead.style.fontSize = "11px";
+
+  const headerStats = document.createElement("div");
+  headerStats.style.display = "flex";
+  headerStats.style.flexDirection = "column";
+  headerStats.style.alignItems = "flex-end";
+  headerStats.style.gap = "2px";
+
+  const headerLevel = document.createElement("div");
+  headerLevel.style.fontWeight = "600";
+  headerLevel.style.color = "#020617";
+
+  const headerBarWrap = document.createElement("div");
+  Object.assign(headerBarWrap.style, {
+    width: "140px",
+    height: "6px",
+    borderRadius: "999px",
+    background: "rgba(15,23,42,0.3)",
+    overflow: "hidden"
+  });
+
+  const headerBarFill = document.createElement("div");
+  Object.assign(headerBarFill.style, {
+    height: "100%",
+    width: "0%",
+    borderRadius: "999px",
+    background: "linear-gradient(90deg,#22c55e,#a3e635)"
+  });
+  headerBarWrap.appendChild(headerBarFill);
+
+  const headerCoins = document.createElement("div");
+  headerCoins.style.fontSize = "11px";
+  headerCoins.style.color = "#020617";
+  headerCoins.style.opacity = "0.9";
+
+  headerStats.appendChild(headerLevel);
+  headerStats.appendChild(headerBarWrap);
+  headerStats.appendChild(headerCoins);
+
+  const status = document.createElement("div");
+  status.textContent = "ONLINE ●";
+  status.style.fontWeight = "500";
+  status.style.color = "#020617";
+  status.style.background = "rgba(255,255,255,0.35)";
+  status.style.padding = "2px 8px";
+  status.style.borderRadius = "999px";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.textContent = "×";
+  Object.assign(closeBtn.style, {
+    border: "none",
+    background: "rgba(0,0,0,0.18)",
+    color: "#fff",
+    borderRadius: "999px",
+    padding: "4px 10px",
+    cursor: "pointer",
+    fontSize: "16px",
+    fontWeight: "600"
+  });
+  closeBtn.onclick = () => root.remove();
+
+  rightHead.appendChild(headerStats);
+  rightHead.appendChild(status);
+  rightHead.appendChild(closeBtn);
+
+  header.appendChild(leftHead);
+  header.appendChild(rightHead);
+
+  function applyThemeStyles() {
+    const theme = getEquippedTheme();
+    header.style.background = theme.palette.headerGradient;
+    win.style.background = theme.palette.bgMain;
+    sidebar.style.background = theme.palette.bgSidebar;
+  }
+
+  function updateHeaderStats() {
+    const xpNeed = xpNeededForLevel(profile.level);
+    const percent = Math.min(100, Math.floor((profile.xp / xpNeed) * 100));
+    headerLevel.textContent = `Level ${profile.level}`;
+    headerBarFill.style.width = percent + "%";
+    headerCoins.textContent = `${profile.coins} Cohen Coins`;
+
+    const avatar = getEquippedAvatar();
+    avatarHeader.style.background = avatar.bg;
+    avatarInner.style.boxShadow = `0 0 14px ${avatar.accent}66`;
+
+    applyThemeStyles();
+  }
+  // ========= SIDEBAR =========
+  const sidebar = document.createElement("div");
+  Object.assign(sidebar.style, {
+    background: getEquippedTheme().palette.bgSidebar,
+    borderRight: "1px solid rgba(148,163,184,0.25)",
+    padding: "12px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "12px",
+    fontSize: "13px",
+    position: "relative"
+  });
+
+  const sidebarHeader = document.createElement("div");
+  sidebarHeader.textContent = "LIBRARY";
+  Object.assign(sidebarHeader.style, {
+    fontSize: "11px",
+    letterSpacing: "0.16em",
+    color: "#9ca3af",
+    fontWeight: "600",
+    marginBottom: "4px"
+  });
+  sidebar.appendChild(sidebarHeader);
+
+  const games = [
+    { id: "home", name: "Dashboard" },
+    { id: "profile", name: "Profile" },
+    { id: "shop", name: "Cosmetics Shop" },
+    { id: "clicker", name: "Cube Clicker" },
+    { id: "dodger", name: "Asteroid Dodger" },
+    { id: "cohencraft", name: "CohenCraft" },
+    { id: "fortnight", name: "Fortnight Arena" }
+  ];
+
+  const sidebarList = document.createElement("div");
+  sidebarList.style.display = "flex";
+  sidebarList.style.flexDirection = "column";
+  sidebarList.style.gap = "6px";
+
+  const content = document.createElement("div");
+  Object.assign(content.style, {
+    background:
+      "radial-gradient(circle at top,#020617,#020617 40%,#000000 100%)",
+    position: "relative",
+    overflow: "hidden",
+    padding: "14px",
+    boxSizing: "border-box"
+  });
+
+  let currentScreen = "home";
+  let dodgerLoop = null;
+  let cohencraftLoop = null;
+  let fortnightLoop = null;
+
+  function clearContent() {
+    content.innerHTML = "";
+    if (dodgerLoop) {
+      cancelAnimationFrame(dodgerLoop);
+      dodgerLoop = null;
+    }
+    if (cohencraftLoop) {
+      cancelAnimationFrame(cohencraftLoop);
+      cohencraftLoop = null;
+    }
+    if (fortnightLoop) {
+      cancelAnimationFrame(fortnightLoop);
+      fortnightLoop = null;
+    }
+  }
+
+  // ========= HOME SCREEN =========
+  function loadHome() {
+    clearContent();
+    const wrap = document.createElement("div");
+    Object.assign(wrap.style, {
+      width: "100%",
+      height: "100%",
+      display: "flex",
+      flexDirection: "column",
+      gap: "16px"
+    });
+
+    const topRow = document.createElement("div");
+    Object.assign(topRow.style, {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    });
+
+    const welcome = document.createElement("div");
+    welcome.innerHTML =
+      `<div style='font-size:13px;color:#9ca3af;'>Welcome back, ${profile.username}</div>` +
+      "<div style='font-size:22px;font-weight:700;letter-spacing:0.03em;'>Cohen's Games Hub</div>";
+    topRow.appendChild(welcome);
+
+    const badge = document.createElement("div");
+    badge.textContent = "ALPHA · COSMETICS + FORTNIGHT";
+    Object.assign(badge.style, {
+      fontSize: "11px",
+      padding: "4px 10px",
+      borderRadius: "999px",
+      border: "1px solid rgba(56,189,248,0.6)",
+      color: "#7dd3fc",
+      background: "rgba(8,47,73,0.6)"
+    });
+    topRow.appendChild(badge);
+
+    const cardsGrid = document.createElement("div");
+    Object.assign(cardsGrid.style, {
+      display: "grid",
+      gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+      gap: "12px",
+      marginTop: "10px"
+    });
+
+    function makeCard(label, subtitle, id, tagText) {
+      const card = document.createElement("div");
+      Object.assign(card.style, {
+        background:
+          "radial-gradient(circle at top left,rgba(59,130,246,0.3),rgba(15,23,42,0.95))",
+        borderRadius: "14px",
+        padding: "12px",
+        border: "1px solid rgba(148,163,184,0.35)",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        cursor: id ? "pointer" : "default",
+        transition:
+          "transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease"
+      });
+      if (id) {
+        card.onclick = () => setActive(id);
+        card.onmouseenter = () => {
+          card.style.transform = "translateY(-3px)";
+          card.style.boxShadow = "0 12px 34px rgba(15,23,42,0.9)";
+          card.style.borderColor = "rgba(96,165,250,0.9)";
+        };
+        card.onmouseleave = () => {
+          card.style.transform = "translateY(0)";
+          card.style.boxShadow = "none";
+          card.style.borderColor = "rgba(148,163,184,0.35)";
+        };
+      }
+
+      const main = document.createElement("div");
+      const labelEl = document.createElement("div");
+      labelEl.textContent = label;
+      Object.assign(labelEl.style, {
+        fontSize: "15px",
+        fontWeight: "600"
+      });
+      const subEl = document.createElement("div");
+      subEl.textContent = subtitle;
+      Object.assign(subEl.style, {
+        fontSize: "11px",
+        color: "#9ca3af",
+        marginTop: "3px"
+      });
+
+      main.appendChild(labelEl);
+      main.appendChild(subEl);
+
+      const bottom = document.createElement("div");
+      bottom.style.display = "flex";
+      bottom.style.justifyContent = "space-between";
+      bottom.style.alignItems = "center";
+      bottom.style.marginTop = "8px";
+
+      const tag = document.createElement("span");
+      tag.textContent = tagText || "ARCADE";
+      Object.assign(tag.style, {
+        fontSize: "10px",
+        padding: "3px 8px",
+        borderRadius: "999px",
+        border: "1px solid rgba(56,189,248,0.6)",
+        color: "#bae6fd"
+      });
+      const play = document.createElement("span");
+      play.textContent = id ? "PLAY" : "LOCKED";
+      Object.assign(play.style, {
+        fontSize: "11px",
+        color: id ? "#bfdbfe" : "#6b7280"
+      });
+      bottom.appendChild(tag);
+      bottom.appendChild(play);
+
+      card.appendChild(main);
+      card.appendChild(bottom);
+      return card;
+    }
+
+    cardsGrid.appendChild(
+      makeCard("Cube Clicker", "Speed, focus and spam clicks.", "clicker")
+    );
+    cardsGrid.appendChild(
+      makeCard("Asteroid Dodger", "Survive the meteor storm.", "dodger")
+    );
+    cardsGrid.appendChild(
+      makeCard(
+        "CohenCraft",
+        "2D block sandbox. Break & build.",
+        "cohencraft",
+        "SANDBOX"
+      )
+    );
+    cardsGrid.appendChild(
+      makeCard(
+        "Fortnight Arena",
+        "Top-down arena shooter. 60s survival.",
+        "fortnight",
+        "ARENA"
+      )
+    );
+    cardsGrid.appendChild(
+      makeCard(
+        "Cosmetics Shop",
+        "Spend coins on avatars, skins & themes.",
+        "shop",
+        "SHOP"
+      )
+    );
+    cardsGrid.appendChild(
+      makeCard("Profile", "View stats and equipped cosmetics.", "profile", "PROFILE")
+    );
+
+    const bottomHint = document.createElement("div");
+    Object.assign(bottomHint.style, {
+      marginTop: "8px",
+      fontSize: "11px",
+      color: "#6b7280"
+    });
+    bottomHint.textContent =
+      "Tip: Cosmetics slightly boost XP/coins/speed. Grind games, then hit the shop.";
+
+    wrap.appendChild(topRow);
+    wrap.appendChild(cardsGrid);
+    wrap.appendChild(bottomHint);
+    content.appendChild(wrap);
+  }
+
+  // ========= SCREEN SWITCHING =========
+  function setActive(id) {
+    currentScreen = id;
+    [...sidebarList.querySelectorAll("button")].forEach(btn => {
+      const active = btn.dataset.id === id;
+      btn.style.background = active
+        ? "linear-gradient(90deg,rgba(59,130,246,0.6),rgba(34,197,94,0.65))"
+        : "transparent";
+      btn.style.borderColor = active
+        ? "rgba(129,140,248,0.9)"
+        : "rgba(55,65,81,0.8)";
+      btn.style.color = active ? "#e5e7eb" : "#9ca3af";
+    });
+
+    if (id === "home") loadHome();
+    else if (id === "profile") loadProfileScreen();
+    else if (id === "shop") loadShopScreen();
+    else if (id === "clicker") loadClicker();
+    else if (id === "dodger") loadDodger();
+    else if (id === "cohencraft") loadCohenCraft();
+    else if (id === "fortnight") loadFortnight();
+  }
+
+  // ========= SIDEBAR BUTTONS =========
+  games.forEach(g => {
+    const btn = document.createElement("button");
+    btn.textContent = g.name;
+    btn.dataset.id = g.id;
+    Object.assign(btn.style, {
+      width: "100%",
+      textAlign: "left",
+      padding: "7px 9px",
+      borderRadius: "10px",
+      border: "1px solid rgba(55,65,81,0.8)",
+      background: "transparent",
+      color: "#9ca3af",
+      cursor: "pointer",
+      fontSize: "13px",
+      display: "flex",
+      alignItems: "center",
+      gap: "7px",
+      transition:
+        "background 0.15s ease, transform 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+    });
+
+    const dot = document.createElement("span");
+    Object.assign(dot.style, {
+      width: "7px",
+      height: "7px",
+      borderRadius: "999px",
+      background:
+        g.id === "home"
+          ? "#38bdf8"
+          : g.id === "profile"
+          ? "#22c55e"
+          : g.id === "shop"
+          ? "#facc15"
+          : g.id === "clicker"
+          ? "#a855f7"
+          : g.id === "dodger"
+          ? "#f97316"
+          : g.id === "cohencraft"
+          ? "#22d3ee"
+          : "#f97373"
+    });
+    btn.prepend(dot);
+
+    btn.onmouseenter = () => {
+      if (btn.dataset.id !== currentScreen) {
+        btn.style.background = "rgba(15,23,42,0.9)";
+        btn.style.transform = "translateX(1px)";
+      }
+    };
+    btn.onmouseleave = () => {
+      if (btn.dataset.id !== currentScreen) {
+        btn.style.background = "transparent";
+        btn.style.transform = "translateX(0)";
+      }
+    };
+    btn.onclick = () => setActive(g.id);
+
+    sidebarList.appendChild(btn);
+  });
+
+  sidebar.appendChild(sidebarList);
+
+  const sideFooter = document.createElement("div");
+  Object.assign(sideFooter.style, {
+    marginTop: "auto",
+    fontSize: "10px",
+    color: "#6b7280",
+    borderTop: "1px solid rgba(31,41,55,0.9)",
+    paddingTop: "8px"
+  });
+  sideFooter.textContent =
+    "Cohen's Games · XP, coins, avatars, skins, themes, CohenCraft & Fortnight Arena";
+  sidebar.appendChild(sideFooter);
+
+  // ========= BUILD UI =========
+  root.appendChild(win);
+  win.appendChild(header);
+  win.appendChild(sidebar);
+  win.appendChild(content);
+  document.body.appendChild(root);
+
+  updateHeaderStats();
+  setActive("home");
+})();
+</script>
+
+</body>
+</html>
